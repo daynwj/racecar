@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Racecar · Palindrome Tip Calculator</title>
+<!-- Created: 2026-12-02 · Written for: Opus 5.5 · Replaces: none (first version) -->
+<!-- One self-contained page. No external requests, no analytics. Nothing you type
+     leaves this phone. Styling and car come from the Pit Wall Focus Room. -->
+<meta name="theme-color" content="#0b0d11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Racecar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  /* ---------- Palette (same as Pit Wall Focus Room) ---------- */
+  :root{
+    --red:#D40000; --blue:#0033A0; --blue-text:#7FA2FF;
+    --teal:#00A19C; --teal-text:#3FD6CF; --silver:#C0C5CC;
+    --ink:#F4F5F7; --ink-dim:#A9B0BC;
+    --panel:rgba(10,12,16,.86); --line:rgba(255,255,255,.12);
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0b0d11;color:var(--ink);font-family:var(--font)}
+  body{min-height:100dvh;-webkit-tap-highlight-color:transparent}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--teal-text);outline-offset:2px}
+
+  /* ---------- Scene: garage behind everything, car strip pinned to the bottom ---------- */
+  #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+  #pit{position:fixed;left:0;right:0;bottom:0;height:calc(104px + env(safe-area-inset-bottom));z-index:1;pointer-events:none}
+  #pit svg{width:100%;height:104px;display:block}
+  #pit .fill{height:env(safe-area-inset-bottom);background:#101216}
+  /* Car sits off-screen right and drives into the bay when a tip is calculated. */
+  #car{transform:translateX(460px);transition:transform 1.8s cubic-bezier(.16,.84,.3,1)}
+  body.car-in #car{transform:translateX(0)}
+  @media (prefers-reduced-motion:reduce){ #car{transition:none} }
+
+  /* ---------- Layout ---------- */
+  main{position:relative;z-index:2;max-width:440px;margin:0 auto;
+    padding:calc(14px + env(safe-area-inset-top)) 14px calc(124px + env(safe-area-inset-bottom))}
+  header{text-align:center;margin:4px 0 12px}
+  .stripe{display:flex;flex-direction:column;gap:2px;width:120px;margin:0 auto 10px}
+  .stripe i{display:block;height:5px;background:var(--red)}
+  .stripe i:nth-child(2){height:3px;background:var(--blue)}
+  .stripe i:nth-child(3){height:2px;background:var(--teal)}
+  h1{margin:0;font-size:34px;letter-spacing:.24em;font-weight:800;text-shadow:0 2px 18px rgba(0,0,0,.7);
+    padding-left:.24em /* balances the trailing letter-spacing so it centers */}
+  .tag{font-size:12px;letter-spacing:.14em;color:var(--ink-dim);margin-top:2px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 40px rgba(0,0,0,.45);margin-bottom:12px}
+  label.f{display:block;font-size:13px;color:var(--ink-dim);margin:0 0 5px}
+  .money{display:flex;align-items:center;background:#11141a;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+  .money span{color:var(--ink-dim);font-size:20px}
+  .money input{flex:1;width:100%;min-width:0;background:none;border:0;padding:11px 8px;font-size:22px;font-variant-numeric:tabular-nums;outline:none}
+  .money:focus-within{border-color:var(--teal)}
+  .two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+  .hint{font-size:12px;color:var(--ink-dim);margin:6px 0 0}
+
+  .sect{margin-top:14px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{flex:1;min-width:52px;border:1px solid var(--line);background:#1b1f27;border-radius:10px;padding:10px 0;font-weight:700;font-size:15px}
+  .chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+  .custom{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px;color:var(--ink-dim)}
+  .custom input{width:70px;padding:8px 10px;border-radius:8px;background:#11141a;border:1px solid var(--line);font-size:16px;text-align:center}
+
+  .splitRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .btn{border:1px solid var(--line);background:#1b1f27;border-radius:10px;padding:10px 14px;font-weight:600;font-size:15px}
+  .btn.on{border-color:var(--teal);color:var(--teal-text)}
+  .stepper{display:flex;align-items:center;gap:4px}
+  .stepper[hidden]{display:none}
+  .stepper button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:#1b1f27;font-size:20px;font-weight:700}
+  .stepper output{min-width:64px;text-align:center;font-weight:700;font-size:16px}
+  .go{width:100%;margin-top:16px;border:0;border-radius:12px;padding:15px;background:var(--red);color:#fff;font-weight:800;font-size:17px;letter-spacing:.06em}
+  .go:active{background:#e81414}
+  #err{color:#ff8a8a;font-size:14px;margin:10px 0 0;min-height:0}
+  #err:empty{display:none}
+
+  /* ---------- Results ---------- */
+  #results[hidden]{display:none}
+  .label{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--ink-dim)}
+  .total{font-size:52px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05;margin:4px 0 2px}
+  /* Each digit pair gets matching colors so the mirror is easy to see at a glance. */
+  .total .d0{color:#fff}.total .d1{color:var(--teal-text)}.total .d2{color:var(--blue-text)}.total .d3{color:#ffb4b4}
+  .total .dot{color:var(--ink-dim)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+  .stat{background:#11141a;border:1px solid var(--line);border-radius:10px;padding:8px}
+  .stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--ink-dim)}
+  .opts{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .opt{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);background:#1b1f27;border-radius:10px;padding:10px 12px;text-align:left}
+  .opt[aria-pressed=true]{border-color:var(--teal);background:rgba(0,161,156,.12)}
+  .opt b{font-size:17px;font-variant-numeric:tabular-nums}
+  .opt span{font-size:13px;color:var(--ink-dim)}
+  .per{margin-top:12px;padding:10px 12px;border-radius:10px;border-left:3px solid var(--blue);background:#11141a;font-size:15px;line-height:1.4}
+  .per[hidden]{display:none}
+  .check{font-size:13px;color:var(--ink-dim);line-height:1.45;margin:12px 0 0}
+  .check b{color:var(--ink);letter-spacing:.08em}
+  .reset{background:none;border:0;color:var(--teal-text);text-decoration:underline;font-size:14px;padding:8px 0 0}
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     GARAGE BACKDROP: the focus room's garage, re-cropped for a
+     tall phone screen. "slice" fills the screen and trims edges.
+     ========================================================= -->
+<svg id="scene" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1015"/><stop offset="1" stop-color="#171b22"/></linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050913"/><stop offset=".75" stop-color="#0c1a3d"/><stop offset="1" stop-color="#1b2a52"/></linearGradient>
+    <radialGradient id="pool" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".22"/><stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="screenPool" cx=".5" cy="0" r=".8"><stop offset="0" stop-color="#5a86ff" stop-opacity=".16"/><stop offset="1" stop-color="#5a86ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="400" height="800" fill="url(#wall)"/>
+  <g stroke="#1e232c" stroke-width="2"><line x1="100" y1="0" x2="100" y2="800"/><line x1="200" y1="0" x2="200" y2="800"/><line x1="300" y1="0" x2="300" y2="800"/></g>
+  <g fill="#e9eef7" opacity=".5"><rect x="20" y="10" width="110" height="4" rx="2"/><rect x="250" y="10" width="110" height="4" rx="2"/></g>
+  <!-- monitors on a gantry -->
+  <rect x="10" y="300" width="380" height="5" fill="#2a2f38"/>
+  <ellipse cx="200" cy="360" rx="230" ry="110" fill="url(#screenPool)"/>
+  <g stroke="#2a2f38" stroke-width="3" fill="#0a1430">
+    <rect x="24" y="312" width="110" height="66" rx="3"/><rect x="145" y="312" width="110" height="66" rx="3"/><rect x="266" y="312" width="110" height="66" rx="3"/>
+  </g>
+  <polyline points="32,360 52,348 70,354 88,330 106,338 126,322" fill="none" stroke="#7FA2FF" stroke-width="2" opacity=".8"/>
+  <g fill="#7FA2FF" opacity=".7"><rect x="155" y="326" width="45" height="4"/><rect x="155" y="338" width="70" height="4"/><rect x="155" y="350" width="58" height="4"/></g>
+  <polyline points="274,340 292,346 310,328 328,364 346,344 368,350" fill="none" stroke="#ff6b6b" stroke-width="2" opacity=".8"/>
+  <!-- garage door onto a night pit lane -->
+  <rect x="290" y="480" width="110" height="320" fill="url(#night)"/>
+  <rect x="290" y="480" width="110" height="10" fill="#2a2f38"/>
+  <g fill="#ffe2b0" opacity=".7"><circle cx="320" cy="560" r="2.5"/><circle cx="372" cy="548" r="2.5"/></g>
+  <!-- coffee bar, warm light -->
+  <ellipse cx="110" cy="640" rx="190" ry="120" fill="url(#pool)"/>
+  <rect x="0" y="610" width="230" height="190" fill="#191c22"/>
+  <rect x="0" y="610" width="230" height="6" fill="#D40000"/><rect x="0" y="616" width="230" height="2" fill="#0033A0"/>
+  <rect x="30" y="556" width="96" height="54" rx="6" fill="#9aa2ac"/><rect x="30" y="556" width="96" height="8" rx="4" fill="#c6ccd3"/>
+  <circle cx="112" cy="574" r="5" fill="#00A19C"/>
+  <rect x="140" y="586" width="12" height="24" rx="2" fill="#e9e9e9"/><rect x="158" y="592" width="12" height="18" rx="2" fill="#e9e9e9"/>
+</svg>
+
+<!-- ---------- Pit bay + car, pinned to the bottom of the screen ---------- -->
+<div id="pit" aria-hidden="true">
+  <svg viewBox="0 0 400 104" preserveAspectRatio="xMidYMax meet">
+    <defs><linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22262e"/><stop offset="1" stop-color="#101216"/></linearGradient></defs>
+    <rect width="400" height="104" fill="url(#floor)"/>
+    <rect x="22" y="14" width="356" height="84" fill="none" stroke="#D40000" stroke-width="2" opacity=".6"/>
+    <rect x="29" y="21" width="342" height="70" fill="none" stroke="#0033A0" stroke-width="1.5" opacity=".6"/>
+    <rect x="35" y="27" width="330" height="58" fill="none" stroke="#00A19C" stroke-width="1" opacity=".55"/>
+    <!-- The focus room's car, scaled to 62%. Same paths, same livery. -->
+    <g id="car"><g transform="translate(34 34) scale(.62)">
+      <ellipse cx="250" cy="92" rx="270" ry="10" fill="#000" opacity=".45"/>
+      <rect x="0" y="6" width="34" height="8" fill="#0033A0"/><rect x="14" y="14" width="8" height="36" fill="#222"/>
+      <path d="M8 66 L40 50 L170 44 L230 26 L300 24 L330 42 L470 46 L520 58 L520 72 L8 74 Z" fill="#D40000"/>
+      <path d="M40 60 L470 60 L470 64 L40 66 Z" fill="#0033A0"/>
+      <path d="M60 55 L460 53 L460 55.5 L60 57.5 Z" fill="#00A19C"/>
+      <path d="M232 28 Q 265 6 300 26" fill="none" stroke="#C0C5CC" stroke-width="6"/>
+      <rect x="490" y="70" width="44" height="6" fill="#111"/>
+      <g fill="#0d0d0f" stroke="#2a2a2e" stroke-width="4"><circle cx="96" cy="72" r="30"/><circle cx="420" cy="72" r="30"/></g>
+      <g fill="#C0C5CC"><circle cx="96" cy="72" r="6"/><circle cx="420" cy="72" r="6"/></g>
+    </g></g>
+  </svg>
+  <div class="fill"></div>
+</div>
+
+<main>
+  <header>
+    <div class="stripe" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1 id="appName">RACECAR</h1>
+    <div class="tag">PALINDROME TIP CALCULATOR</div>
+  </header>
+
+  <form class="card" id="form" novalidate>
+    <div class="two">
+      <div>
+        <label class="f" for="sub">Food &amp; drink (before tax)</label>
+        <div class="money"><span>$</span><input id="sub" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+      </div>
+      <div>
+        <label class="f" for="tax">Tax</label>
+        <div class="money"><span>$</span><input id="tax" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+      </div>
+    </div>
+    <p class="hint">The tip is figured on the pre-tax amount. Leave tax blank if it's already rolled in.</p>
+
+    <div class="sect">
+      <label class="f" id="pctLabel">Tip at least</label>
+      <div class="chips" role="group" aria-labelledby="pctLabel" id="chips"></div>
+      <div class="custom"><label for="pctCustom">or</label><input id="pctCustom" inputmode="decimal" placeholder="%" aria-label="Custom tip percent"><span>%</span></div>
+    </div>
+
+    <div class="sect splitRow">
+      <button type="button" class="btn" id="splitBtn" aria-pressed="false">Split the bill</button>
+      <div class="stepper" id="stepper" hidden>
+        <button type="button" id="minus" aria-label="One fewer person">−</button>
+        <output id="people" aria-live="polite">2 people</output>
+        <button type="button" id="plus" aria-label="One more person">+</button>
+      </div>
+    </div>
+
+    <button class="go" type="submit">CALCULATE</button>
+    <p id="err" role="alert"></p>
+  </form>
+
+  <section class="card" id="results" hidden aria-live="polite">
+    <div class="label">TOTAL TO WRITE ON THE SLIP</div>
+    <div class="total" id="total"></div>
+    <div class="stats">
+      <div class="stat"><b id="tipAmt"></b><span>tip</span></div>
+      <div class="stat"><b id="tipPct"></b><span>of pre-tax</span></div>
+      <div class="stat"><b id="floorAmt"></b><span id="floorLbl">your floor</span></div>
+    </div>
+    <div class="per" id="per" hidden></div>
+    <div class="label" style="margin-top:14px">OTHER PALINDROME TOTALS</div>
+    <div class="opts" id="opts"></div>
+    <p class="check" id="check"></p>
+    <button class="reset" type="button" id="reset">Clear for the next check</button>
+  </section>
+</main>
+
+<script>
+/* ==========================================================================
+   RACECAR: palindrome tip calculator
+   The idea: pick a total whose cents read the same both ways ($46.64 → 4664).
+   If your card statement later shows a total that doesn't, someone changed it.
+
+   1. CONFIG   2. MONEY MATH (all in whole cents)   3. UI
+   ========================================================================== */
+
+/* ---------- 1. CONFIG ---------- */
+const APP_NAME = "RACECAR";            // rename here; the title updates itself
+const PRESETS  = [15, 18, 20, 22, 25]; // tip chips
+const DEFAULT_PCT = 20;                // the chip that's selected when the app opens
+const OPTION_COUNT = 3;                // best total + 2 alternatives
+
+/* ---------- 2. MONEY MATH ----------
+   Everything runs in whole cents (integers). Floating-point dollars drift:
+   0.1 + 0.2 is 0.30000000000000004 in JavaScript, and a palindrome check
+   can't survive that. Integers can't drift. */
+const toCents = str => {
+  const clean = String(str).replace(/[$,\s]/g, "");
+  if (clean === "") return 0;
+  if (!/^\d*\.?\d{0,2}$/.test(clean)) return NaN;   // more than 2 decimals or stray characters
+  return Math.round(parseFloat(clean) * 100);
+};
+const money = c => "$" + (c / 100).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+// 4664 → "4664" → reversed "4664" → match. The decimal point is ignored,
+// so $46.64 counts, and so does $9.99 ("999") or $123.21 ("12321").
+const isPalindrome = cents => { const s = String(cents); return s === [...s].reverse().join(""); };
+
+// Walk upward one cent at a time from the minimum allowed total and collect
+// the first few palindromes. Palindromes are never more than ~$1.10 apart
+// under $1,000, so this loop is tiny.
+function palindromeTotals(minCents, count){
+  const out = [];
+  for (let c = minCents; out.length < count; c++) if (isPalindrome(c)) out.push(c);
+  return out;
+}
+
+// The core calculation. Tip floor is rounded UP so the tip never dips
+// below the percentage, even by a fraction of a cent.
+function calculate(subC, taxC, pct){
+  const floorTip = Math.ceil(subC * pct / 100);
+  const minTotal = subC + taxC + floorTip;
+  return {
+    floorTip,
+    options: palindromeTotals(minTotal, OPTION_COUNT).map(total => {
+      const tip = total - subC - taxC;
+      return { total, tip, pct: subC ? tip / subC * 100 : 0 };
+    })
+  };
+}
+
+// Even split in cents. If it doesn't divide cleanly, a few people pay one
+// cent more, and the app says so rather than quietly losing a penny.
+function split(totalC, n){
+  const base = Math.floor(totalC / n), extra = totalC % n;
+  return { base, extra };
+}
+
+/* ---------- 3. UI ---------- */
+const $ = id => document.getElementById(id);
+let pct = DEFAULT_PCT, people = 1, last = null, chosen = 0;
+
+$("appName").textContent = APP_NAME;
+
+// Build the tip chips.
+PRESETS.forEach(p => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = p + "%"; b.dataset.p = p;
+  b.addEventListener("click", () => { pct = p; $("pctCustom").value = ""; paintChips(); staleResults(); });
+  $("chips").appendChild(b);
+});
+function paintChips(){
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.p === pct && !$("pctCustom").value)));
+}
+$("pctCustom").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  pct = isFinite(v) && v >= 0 ? v : DEFAULT_PCT;
+  paintChips(); staleResults();
+});
+
+// Split: off by default. One button turns it on (starting at 2 people).
+$("splitBtn").addEventListener("click", () => {
+  const on = people === 1;
+  people = on ? 2 : 1;
+  $("splitBtn").setAttribute("aria-pressed", String(on));
+  $("splitBtn").classList.toggle("on", on);
+  $("splitBtn").textContent = on ? "Splitting" : "Split the bill";
+  $("stepper").hidden = !on;
+  paintPeople(); if (last) showResults();   // split doesn't change the total, so just redraw
+});
+$("minus").addEventListener("click", () => { if (people > 2) { people--; paintPeople(); if (last) showResults(); } });
+$("plus").addEventListener("click", () => { if (people < 30) { people++; paintPeople(); if (last) showResults(); } });
+const paintPeople = () => { $("people").textContent = people + " people"; };
+
+// Editing the bill or tip after calculating sends the car back out,
+// so you never read an old total as if it were the new one.
+["sub", "tax"].forEach(id => $(id).addEventListener("input", staleResults));
+function staleResults(){
+  if (!last) return;
+  last = null; $("results").hidden = true; document.body.classList.remove("car-in");
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const subC = toCents($("sub").value), taxC = toCents($("tax").value);
+  const err = $("err");
+  if (isNaN(subC) || isNaN(taxC)) { err.textContent = "That amount has an extra character or more than two decimals. Try something like 42.50."; return; }
+  if (subC <= 0) { err.textContent = "Add the pre-tax amount from the check first."; $("sub").focus(); return; }
+  err.textContent = "";
+  document.activeElement.blur();          // drop the phone keyboard so the result is visible
+  last = { subC, taxC, ...calculate(subC, taxC, pct) };
+  chosen = 0;
+  showResults();
+  // Restart the drive-in: remove the class, force a reflow, add it back.
+  document.body.classList.remove("car-in"); void document.body.offsetWidth; document.body.classList.add("car-in");
+  $("results").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+});
+
+// Total with the mirrored digit pairs colored to match: 4|6 . 6|4
+function paintTotal(c){
+  const s = String(c), n = s.length, el = $("total");
+  el.textContent = "$";
+  const dollars = (c / 100).toFixed(2);           // "46.64"
+  let i = 0;
+  for (const ch of dollars){
+    const span = document.createElement("span");
+    if (ch === ".") { span.className = "dot"; span.textContent = "."; }
+    else { span.className = "d" + (Math.min(i, n - 1 - i) % 4); span.textContent = ch; i++; }
+    el.appendChild(span);
+  }
+}
+
+function showResults(){
+  const o = last.options[chosen];
+  $("results").hidden = false;
+  paintTotal(o.total);
+  $("tipAmt").textContent = money(o.tip);
+  $("tipPct").textContent = o.pct.toFixed(1) + "%";
+  $("floorAmt").textContent = money(last.floorTip);
+  $("floorLbl").textContent = `your ${+pct.toFixed(2)}% floor`;
+
+  const per = $("per");
+  if (people > 1){
+    const { base, extra } = split(o.total, people);
+    per.hidden = false;
+    per.textContent = extra
+      ? `${people} ways: ${money(base)} each, with ${extra} ${extra === 1 ? "person" : "people"} paying ${money(base + 1)} to cover the last ${extra === 1 ? "cent" : "cents"}.`
+      : `${people} ways: ${money(base)} each, even.`;
+  } else per.hidden = true;
+
+  const opts = $("opts"); opts.innerHTML = "";
+  last.options.forEach((x, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "opt"; b.setAttribute("aria-pressed", String(i === chosen));
+    const label = i === 0 ? "closest to your floor" : `+${money(x.total - last.options[0].total)} more`;
+    b.innerHTML = `<b></b><span></span>`;
+    b.querySelector("b").textContent = money(x.total);
+    b.querySelector("span").textContent = `${money(x.tip)} tip · ${x.pct.toFixed(1)}% · ${label}`;
+    b.addEventListener("click", () => { chosen = i; showResults(); });
+    opts.appendChild(b);
+  });
+
+  const digits = String(o.total);
+  $("check").innerHTML = "";
+  $("check").append("Statement check: the cents read ");
+  const b = document.createElement("b"); b.textContent = digits; $("check").append(b);
+  $("check").append(" both ways. If your card shows a total that doesn't, the tip was changed.");
+}
+
+$("reset").addEventListener("click", () => {
+  $("sub").value = ""; $("tax").value = ""; staleResults();
+  window.scrollTo({top: 0, behavior: "smooth"}); $("sub").focus();
+});
+
+paintChips(); paintPeople();
+
+// Offline support: once you've opened it with signal, it works without.
+// Skipped when opened as a local file (service workers need http/https).
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
