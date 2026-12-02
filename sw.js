@@ -1,8 +1,8 @@
 // Created: 2026-12-02 · Written for: Opus 5.5 · Replaces: none
 // Offline cache for Racecar. Bump VERSION whenever you change any file,
 // so phones pick up the new copy instead of the cached one.
-const VERSION = "racecar-v1";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const VERSION = "racecar-v2";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "favicon-32.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
