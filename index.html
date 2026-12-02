@@ -33,9 +33,10 @@
   button{cursor:pointer}
   :focus-visible{outline:2px solid var(--teal-text);outline-offset:2px}
 
-  /* ---------- Scene: garage behind everything, car strip pinned to the bottom ---------- */
+  /* ---------- Scene: garage behind everything; the pit-bay strip sits ON TOP of the
+     content (z-index 3) so the car stays visible when results scroll up behind it ---------- */
   #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-  #pit{position:fixed;left:0;right:0;bottom:0;height:calc(104px + env(safe-area-inset-bottom));z-index:1;pointer-events:none}
+  #pit{position:fixed;left:0;right:0;bottom:0;height:calc(104px + env(safe-area-inset-bottom));z-index:3;pointer-events:none}
   #pit svg{width:100%;height:104px;display:block}
   #pit .fill{height:env(safe-area-inset-bottom);background:#101216}
   /* Car sits off-screen right and drives into the bay when a tip is calculated. */
